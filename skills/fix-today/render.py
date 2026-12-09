@@ -11,6 +11,7 @@ Same input -> byte-identical output.
 """
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -34,11 +35,33 @@ TACTICS = [
 TACTIC_RAMP = ["#A32D2D", "#E24B4A", "#F09595", "#F7C1C1"]
 
 
+# --- Markdown safety (shared with tickets.py and compare.py) -----------------
+# Tenable-derived strings (plugin names, Solution text, hostnames) end up in
+# Markdown that people paste into Jira / change systems. They must never be able
+# to close a code fence or inject headings, links or HTML.
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]<>#!|~&])")
+
+
+def md_escape(text):
+    """Render arbitrary text as literal inline Markdown: one line, every
+    CommonMark punctuation character that can start markup backslash-escaped."""
+    return _MD_SPECIAL.sub(r"\\\1", " ".join(str(text).splitlines()))
+
+
+def md_fence(body, info="text"):
+    """Wrap body in a backtick fence longer than any backtick run inside it, so
+    no line of body can close the block early (CommonMark 4.5)."""
+    longest = max((len(m) for m in re.findall(r"`+", body)), default=0)
+    bar = "`" * max(3, longest + 1)
+    return f"{bar}{info}\n{body}\n{bar}"
+
+
 # --- Data validation -------------------------------------------------------
 # Minimal draft-07 subset (no third-party deps). Covers every keyword schema.json
 # uses; an unknown keyword is a hard error so the schema can't outgrow this check.
 _KNOWN = {"$schema", "title", "description", "type", "required", "properties",
-          "additionalProperties", "items", "enum", "minItems", "maxItems", "uniqueItems"}
+          "additionalProperties", "items", "enum", "minItems", "maxItems", "uniqueItems",
+          "pattern"}
 _TYPES = {
     "object": lambda v: isinstance(v, dict),
     "array": lambda v: isinstance(v, list),
@@ -60,6 +83,9 @@ def _check(value, schema, path, errs):
         if not any(_TYPES[t](value) for t in types):
             errs.append(f"{path}: expected {' or '.join(types)}, got {type(value).__name__} {value!r:.60}")
             return
+    if "pattern" in schema and isinstance(value, str) and not re.search(schema["pattern"], value):
+        errs.append(f"{path}: {value!r:.60} contains a line break or a ``` / ~~~ fence marker "
+                    f"(must match {schema['pattern']})")
     if "enum" in schema and value not in schema["enum"]:
         errs.append(f"{path}: {value!r} not one of {schema['enum']}")
     if isinstance(value, dict):

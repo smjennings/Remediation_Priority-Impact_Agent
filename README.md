@@ -81,7 +81,7 @@ The skill ships **no credentials** — it reads everything through a Tenable MCP
        "tenable": {
          "command": "npx",
          "args": [
-           "-y", "mcp-remote",
+           "-y", "mcp-remote@0.16.7",
            "https://cloud.tenable.com/mcp/",
            "--header", "X-ApiKeys:${TENABLE_API_KEYS}"
          ],
@@ -93,6 +93,10 @@ The skill ships **no credentials** — it reads everything through a Tenable MCP
    }
    ```
 
+   > **The `mcp-remote` version is pinned on purpose.** This process runs with your user privileges at every Desktop launch and holds your Tenable API key, so it must not float to whatever npm's `latest` tag points at. `0.16.7` was chosen on 2026-12-09: it is outside the only published advisory range ([CVE-2025-6514 / GHSA-6xpm-ggf7-wc3p](https://osv.dev/vulnerability/GHSA-6xpm-ggf7-wc3p), critical OS command injection, affects `>= 0.0.5, < 0.1.16`), and `npm audit` of its dependency tree reported 0 known vulnerabilities on that date. Before changing the pin, re-check the target version against [OSV](https://osv.dev/list?ecosystem=npm&q=mcp-remote) and the [GitHub advisory database](https://github.com/advisories?query=mcp-remote), and audit its dependencies.
+   >
+   > `-y` only skips npx's interactive "Ok to proceed?" install prompt, which Claude Desktop has no terminal to answer. Because the version is pinned, the prompt would have nothing to tell you that the config doesn't already say.
+   >
    > The `${TENABLE_API_KEYS}` indirection is deliberate: `mcp-remote` splits `--header` arguments on whitespace, so passing the value via an env var avoids breakage. Keep keys out of source control — prefer environment variables or your OS secret store over committing them. If you register the server under a name other than `tenable`, substitute that prefix when you read the skill (see Phase 0 in `skills/fix-today/SKILL.md`).
 
 3. **Restart your client** and confirm the Tenable tools are available (tool names like `mcp__tenable__tenable_one_search_assets`). Then run `/fix-today`.

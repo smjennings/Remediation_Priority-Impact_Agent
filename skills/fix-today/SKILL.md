@@ -239,6 +239,7 @@ Write `fixtoday-tickets-<YYYY-MM-DD>.json` next to the briefing data, conforming
   - `is_dc: true` for domain controllers. They sort first and must use `rollback: "dc"`; the validator enforces this, because reverting a DC from a VM snapshot causes USN rollback.
   - `rollback: "server"` for other Windows servers. Use custom lines for application upgrades.
 - `change`: the verbatim Tenable `Solution:` text in quotes, then exact KB, target file version (with the current version), path, and reboot count. If one Tenable fix target is superseded by another on the same host (e.g. ScreenConnect 23.9.8 vs 26.6.5), say explicitly which one to use and why.
+- Every string must be a single line with no ` ``` ` or `~~~` in it; the schema rejects both. If Tenable text contains one, rewrite that part in your own words and label it, as you would any other change to Tenable's text.
 - `interim`: first line `(Own note, not Tenable text.)` unless quoting Tenable. Keep registry keys, commands and paths on one line (≤ 100 chars per line).
 - `risk`: kill-chain tactic + technique ID, briefing rank and score, and that group's share of `kev_total` from the forecast.
 
@@ -256,7 +257,7 @@ Put this block where the Step 5d template says "<Phase 6 \"## Change tickets\" b
 
 <N> tickets written to [change-tickets-<date>.md](change-tickets-<date>.md): <group counts, as in the file header>.
 
-<For each host on tickets.py's "inline:" line, in that order: the full ticket text, verbatim from the file, in a ```text block.>
+<For each host on tickets.py's "inline:" line, in that order: the full ticket, verbatim from the file, including its opening and closing fence (tickets.py makes the fence longer than any backtick run in the ticket; never shorten it to ```).>
 
 **Check before submitting:**
 - <one bullet per not_covered item, role-inferred hosts, AES-unavailable hosts, asset-record mismatches, and the DC rollback warning if any DC ticket exists>

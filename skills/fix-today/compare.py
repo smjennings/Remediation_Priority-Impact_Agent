@@ -17,6 +17,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render import md_escape  # noqa: E402  Tenable text is printed as literal Markdown
+
 
 def load(d, name):
     p = d / name
@@ -44,7 +47,7 @@ def by_key(rows):
 
 
 def label(r):
-    return f"{r['vulnerability']} ({r['fix']}) on {r['assets']}"
+    return md_escape(f"{r['vulnerability']} ({r['fix']}) on {r['assets']}")
 
 
 def pairs(tickets):
