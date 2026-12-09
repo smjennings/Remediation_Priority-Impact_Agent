@@ -4,7 +4,8 @@
 Usage:  python3 tickets.py <tickets.json> <out.md>
 
 Validates the data against tickets_schema.json (exit 2 listing every problem),
-orders tickets, and writes one plain-text ticket per host inside ```text blocks.
+orders tickets, and writes one plain-text ticket per host inside a text code fence
+sized to its content, so no field can close the block early.
 Prints the ticket order and the tickets to show inline (per group, the host
 with the most findings).
 Same input -> byte-identical output.
@@ -15,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from render import _check  # noqa: E402  shared schema validator
+from render import _check, md_escape, md_fence  # noqa: E402  shared validator + Markdown safety
 
 RULE = "=" * 78
 MAX_LINE = 100  # data lines; long enough for a full registry key or file path on one line
@@ -68,6 +69,9 @@ def validate(data):
                 for j, line in enumerate(lines if isinstance(lines, list) else []):
                     if len(line) > MAX_LINE:
                         errs.append(f"{p}.{field}[{j}]: line is {len(line)} chars (max {MAX_LINE}) — wrap it")
+        for pid in data["plugins"]:
+            if not pid.isdigit():
+                errs.append(f"$.plugins: key {pid!r:.40} is not a numeric Tenable plugin ID")
         used = {pid for h in data["hosts"] for pid in h["plugins"]}
         for pid in data["plugins"]:
             if pid not in used:
@@ -138,18 +142,19 @@ def main(src, dst):
         f"# Change tickets: Fix FIRST hosts, {data['run_date']}",
         "",
         f"Generated from the /fix-today briefing of {data['run_date']}. One ticket per host, one maintenance window each.",
-        f"{len(hosts)} tickets: " + ", ".join(f"{c} {g['label']}" for g, c in counts if c) + ".",
+        f"{len(hosts)} tickets: " + ", ".join(f"{c} {md_escape(g['label'])}" for g, c in counts if c) + ".",
         "",
     ]
     if data.get("not_covered"):
-        header += ["**Not covered:** " + data["not_covered"][0]] + data["not_covered"][1:] + [""]
+        nc = [md_escape(line) for line in data["not_covered"]]
+        header += ["**Not covered:** " + nc[0]] + nc[1:] + [""]
     header += [
         'Text marked "Own note" is advice added beyond Tenable\'s solution text. "Role inferred from',
         'hostname" means Tenable did not record the role.',
         "",
         "",
     ]
-    body = "\n\n".join(f"```text\n{ticket(h, data)}\n```" for h in hosts)
+    body = "\n\n".join(md_fence(ticket(h, data)) for h in hosts)
     Path(dst).write_text("\n".join(header) + body + "\n")
 
     print("order\tgroup\thost")
